@@ -1,4 +1,4 @@
-"""Photo Lab v1. A web page and a small authenticated HTTP API."""
+"""Photo Lab v2. A web page and a small authenticated HTTP API."""
 import base64
 import binascii
 import hmac
@@ -13,8 +13,8 @@ from fastapi.responses import HTMLResponse, Response
 from imaging import MAX_BYTES, InvalidPhoto, make_thumbnail
 from stores import MissingPhoto, backend_name, check_record, get_store
 
-APP_VERSION = os.getenv('APP_VERSION','v1')
-FEATURE_GRAYSCALE = False
+APP_VERSION = os.getenv('APP_VERSION','v2')
+FEATURE_GRAYSCALE = True
 app = FastAPI(title='EFREI Photo Lab', docs_url=None, redoc_url=None, openapi_url=None)
 log = logging.getLogger('photolab')
 
