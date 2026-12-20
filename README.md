@@ -14,6 +14,8 @@ A small photo service built three times on Azure. It receives a picture, makes a
 
 `GET /health` on each URL shows the running version. Photo operations need a lab token (`X-Lab-Token`). The tokens are not in this repository: they are available from me on request.
 
+All three reports in one file, with a cover page and table of contents: [docs/Photo-Lab-Azure-Rapport-Complet.pdf](docs/Photo-Lab-Azure-Rapport-Complet.pdf).
+
 The git history follows the versions: tags [`v1`](../../tree/v1), [`v2`](../../tree/v2) and [`v3`](../../tree/v3). [Pull request #1](../../pull/1) is the red/green exercise: a failing test blocked the deployment, the fixed version was merged and deployed automatically. All pipeline runs are under [Actions](../../actions).
 
 ## What persists across releases
