@@ -83,3 +83,34 @@ def test_storage_failure_is_not_reported_as_success(client,monkeypatch):
 def test_no_genai_call_on_upload(client):
     # No analysis field means no claim that the upload used AI.
     assert 'analysis' not in upload(client).json()
+
+
+def test_genai_result_is_persisted_and_cached(client,monkeypatch):
+    import genai
+    monkeypatch.setattr(module,'GENAI_ENABLED',True)
+    provider=Mock(return_value='A red synthetic test image.')
+    monkeypatch.setattr(genai,'analyse_image',provider)
+    record=upload(client).json();h={'X-Lab-Token':TOKEN};path='/photos/'+record['id']+'/analyse'
+    assert provider.call_count==0
+    assert client.post(path).status_code==401
+    response=client.post(path,headers=h)
+    assert response.status_code==200
+    assert response.json()['analysis']=='A red synthetic test image.'
+    assert client.get('/photos/'+record['id'],headers=h).json()['analysis']=='A red synthetic test image.'
+    assert client.post(path,headers=h).status_code==200
+    assert provider.call_count==1
+
+def test_genai_failure_preserves_photo(client,monkeypatch):
+    import genai
+    monkeypatch.setattr(module,'GENAI_ENABLED',True)
+    monkeypatch.setattr(genai,'analyse_image',Mock(side_effect=RuntimeError('model quota')))
+    record=upload(client).json();h={'X-Lab-Token':TOKEN}
+    assert client.post('/photos/'+record['id']+'/analyse',headers=h).status_code==502
+    assert client.get('/photos/'+record['id']+'/thumbnail',headers=h).status_code==200
+
+def test_genai_disabled_or_missing_photo(client,monkeypatch):
+    monkeypatch.setattr(module,'GENAI_ENABLED',False)
+    h={'X-Lab-Token':TOKEN}
+    assert client.post('/photos/not-an-id/analyse',headers=h).status_code==404
+    monkeypatch.setattr(module,'GENAI_ENABLED',True)
+    assert client.post('/photos/not-an-id/analyse',headers=h).status_code==404

@@ -1,4 +1,4 @@
-"""Photo Lab v2. A web page and a small authenticated HTTP API."""
+"""Photo Lab v3. A web page and a small authenticated HTTP API."""
 import base64
 import binascii
 import hmac
@@ -13,8 +13,9 @@ from fastapi.responses import HTMLResponse, Response
 from imaging import MAX_BYTES, InvalidPhoto, make_thumbnail
 from stores import MissingPhoto, backend_name, check_record, get_store
 
-APP_VERSION = os.getenv('APP_VERSION','v2')
+APP_VERSION = os.getenv('APP_VERSION','v3')
 FEATURE_GRAYSCALE = True
+GENAI_ENABLED = os.getenv('GENAI_ENABLED','false').lower()=='true'
 app = FastAPI(title='EFREI Photo Lab', docs_url=None, redoc_url=None, openapi_url=None)
 log = logging.getLogger('photolab')
 
@@ -38,7 +39,7 @@ def home():
 @app.get('/health')
 def health():
     return {'status':'alive','version':APP_VERSION,'backend':backend_name(),
-            'grayscale_enabled':FEATURE_GRAYSCALE}
+            'grayscale_enabled':FEATURE_GRAYSCALE,'genai_enabled':GENAI_ENABLED}
 
 @app.post('/upload',status_code=201)
 async def upload(request: Request, x_lab_token: str | None = Header(default=None)):
@@ -97,3 +98,22 @@ def thumbnail(id: str,x_lab_token: str | None = Header(default=None)):
     except Exception as exc:
         log.error('storage_read_failed error_type=%s',type(exc).__name__)
         raise HTTPException(502,'Image read failed.') from exc
+
+@app.post('/photos/{id}/analyse')
+def analyse(id: str,x_lab_token: str | None = Header(default=None)):
+    require_token(x_lab_token)
+    if not GENAI_ENABLED: raise HTTPException(404,'GenAI is not enabled.')
+    try:
+        record=photo_record(id)
+        if record.get('analysis'): return record
+        from genai import analyse_image
+        result=analyse_image(get_store().get_object(record['thumbnail_key']))
+        if not result.strip(): raise ValueError('Empty model response')
+        record['analysis']=result[:4000]
+        record['analysis_model']=os.getenv('BEDROCK_MODEL_ID') if backend_name()=='aws' else os.getenv('AZURE_OPENAI_DEPLOYMENT')
+        get_store().put_record(record)
+        return record
+    except HTTPException: raise
+    except Exception as exc:
+        log.error('analysis_failed error_type=%s',type(exc).__name__)
+        raise HTTPException(502,'GenAI analysis failed; inspect model availability, identity, quota and logs.') from exc
